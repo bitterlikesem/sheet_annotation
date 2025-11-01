@@ -113,7 +113,7 @@ class ImageAnnotator:
         Notes within a small threshold are considered part of the same chord
         """
         groups = {}
-        threshold = 0.1  # Threshold for grouping notes (in music21 offsets)
+        threshold = 3  # Threshold in pixels for grouping chord notes
 
         for note in notes:
             # Round position to group nearby notes

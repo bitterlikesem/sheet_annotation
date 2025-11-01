@@ -156,14 +156,35 @@ class MusicXMLParser:
                             'bounds': (x, y, w, h)
                         })
 
-                    # Now separate into actual staves based on Y position
-                    # Y < 200 is typically treble clef, Y >= 200 is bass clef
+                    # Separate into actual staves based on Y position
+                    # Calculate dynamic threshold based on actual Y positions
+                    all_y_positions = []
+                    for staff in self._omr_positions:
+                        for chord_data in self._omr_positions[staff]:
+                            all_y_positions.append(chord_data['center_y'])
+
+                    if len(all_y_positions) >= 2:
+                        # Sort Y positions and find the largest gap (between staves)
+                        all_y_positions.sort()
+                        max_gap = 0
+                        threshold_y = all_y_positions[len(all_y_positions) // 2]  # Default to median
+
+                        for i in range(len(all_y_positions) - 1):
+                            gap = all_y_positions[i + 1] - all_y_positions[i]
+                            if gap > max_gap:
+                                max_gap = gap
+                                threshold_y = (all_y_positions[i] + all_y_positions[i + 1]) / 2
+
+                        print(f"  Dynamic Y threshold for staff separation: {threshold_y:.1f}px")
+                    else:
+                        threshold_y = 300  # Fallback
+
                     treble_chords = []
                     bass_chords = []
 
                     for staff in self._omr_positions:
                         for chord_data in self._omr_positions[staff]:
-                            if chord_data['center_y'] < 200:
+                            if chord_data['center_y'] < threshold_y:
                                 treble_chords.append(chord_data)
                             else:
                                 bass_chords.append(chord_data)
@@ -177,6 +198,7 @@ class MusicXMLParser:
                         1: treble_chords,
                         2: bass_chords
                     }
+
 
                     total = sum(len(positions) for positions in self._omr_positions.values())
                     print(f"Extracted {total} note positions from OMR file")
@@ -339,6 +361,39 @@ class MusicXMLParser:
 
                         # Increment OMR chord counter for this staff
                         omr_chord_counter[staff_num] += 1
+
+        # Add placeholder notes for any remaining OMR positions that weren't matched
+        for staff_num in [1, 2]:
+            if staff_num in self._omr_positions:
+                total_omr_chords = len(self._omr_positions[staff_num])
+                extracted_chords = omr_chord_counter[staff_num]
+
+                if extracted_chords < total_omr_chords:
+                    missing_count = total_omr_chords - extracted_chords
+                    print(f"Warning: Staff {staff_num} has {missing_count} OMR positions without matching notes")
+                    print(f"  Creating '?' placeholders for OMR chords {extracted_chords}-{total_omr_chords-1}")
+
+                    # Create placeholder notes for missing positions
+                    for omr_idx in range(extracted_chords, total_omr_chords):
+                        omr_data = self._omr_positions[staff_num][omr_idx]
+
+                        # Create a placeholder NoteInfo with '?' as the pitch name
+                        placeholder = NoteInfo(
+                            pitch_name='?',
+                            octave=0,
+                            step='?',
+                            alter=0,
+                            x_position=float(omr_data['center_x']),
+                            y_position=float(omr_data['center_y']),
+                            measure_number=999,  # Unknown measure
+                            staff=staff_num,
+                            is_chord_member=False,
+                            chord_index=0,
+                            chord_height=omr_data['height'],
+                            chord_top_y=omr_data['top_y']
+                        )
+                        notes_list.append(placeholder)
+                        print(f"  Placeholder '?' at OMR chord {omr_idx}: ({omr_data['center_x']}, {omr_data['center_y']})")
 
         return notes_list
 

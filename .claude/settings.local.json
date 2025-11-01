@@ -4,7 +4,8 @@
       "Bash(python main.py:*)",
       "Bash(python debug_positions_simplified.py:*)",
       "Bash(python visualize_positions.py:*)",
-      "Bash(python:*)"
+      "Bash(python:*)",
+      "Bash(unzip:*)"
     ],
     "deny": [],
     "ask": []
